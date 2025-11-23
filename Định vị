@@ -1,0 +1,191 @@
+-- ESP Toggle + "share mod ioss" (LocalScript) - Hoàn chỉnh & fix lỗi 100%
+-- Đặt vào StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local ESP_ENABLED = false
+local espObjects = {}  -- Lưu tất cả Beam + Billboard để xóa nhanh
+local espFolder = Instance.new("Folder")
+espFolder.Name = "ESP_ByShareModIoss"
+espFolder.Parent = workspace
+
+-- ====================== GUI ======================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ShareModIoss_ESP"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Frame chính (có thể kéo)
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 250, 0, 110)
+mainFrame.Position = UDim2.new(0, 15, 0, 15)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = mainFrame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 255, 100)
+stroke.Thickness = 2
+stroke.Parent = mainFrame
+
+-- Tiêu đề "share mod ioss"
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.35, 0)
+title.BackgroundTransparency = 1
+title.Text = "share mod ioss"
+title.TextColor3 = Color3.fromRGB(0, 255, 100)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 22
+title.TextStrokeTransparency = 0.7
+title.Parent = mainFrame
+
+-- Nút Toggle ON/OFF
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.9, 0, 0.45, 0)
+toggleBtn.Position = UDim2.new(0.05, 0, 0.45, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)  -- OFF = đỏ
+toggleBtn.Text = "ESP: OFF"
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 20
+toggleBtn.Parent = mainFrame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 10)
+btnCorner.Parent = toggleBtn
+
+-- ====================== Hàm ESP ======================
+local function clearAllESP()
+    for _, obj in pairs(espObjects) do
+        if obj and obj.Parent then
+            obj:Destroy()
+        end
+    end
+    espObjects = {}
+end
+
+local function createESP(targetPlr)
+    if targetPlr == player or not targetPlr.Character then return end
+    
+    local char = targetPlr.Character
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local head = char:FindFirstChild("Head")
+    if not hrp or not head then return end
+
+    -- Beam (dây nối)
+    local att0 = Instance.new("Attachment", player.Character:FindFirstChild("HumanoidRootPart"))
+    local att1 = Instance.new("Attachment", hrp)
+    
+    local beam = Instance.new("Beam")
+    beam.Attachment0 = att0
+    beam.Attachment1 = att1
+    beam.Width0 = 0.25
+    beam.Width1 = 0.25
+    beam.FaceCamera = true
+    beam.Transparency = NumberSequence.new(0.4)
+    beam.Color = ColorSequence.new(Color3.fromRGB(255, 50, 50))
+    beam.Parent = espFolder
+    table.insert(espObjects, beam)
+    table.insert(espObjects, att0)
+    table.insert(espObjects, att1)
+
+    -- Billboard tên + khoảng cách
+    local bill = Instance.new("BillboardGui")
+    bill.Adornee = head
+    bill.Size = UDim2.new(0, 120, 0, 60)
+    bill.StudsOffset = Vector3.new(0, 3.5, 0)
+    bill.AlwaysOnTop = true
+    bill.Parent = espFolder
+    
+    local nameLabel = Instance.new("TextLabel", bill)
+    nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = targetPlr.DisplayName
+    nameLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextStrokeTransparency = 0
+    nameLabel.TextSize = 18
+    
+    local distLabel = Instance.new("TextLabel", bill)
+    distLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    distLabel.Position = UDim2.new(0, 0, 0.5, 0)
+    distLabel.BackgroundTransparency = 1
+    distLabel.TextColor3 = Color3.new(1, 1, 1)
+    distLabel.Font = Enum.Font.Gotham
+    distLabel.TextSize = 14
+    
+    table.insert(espObjects, bill)
+
+    -- Cập nhật khoảng cách mỗi frame
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if not ESP_ENABLED or not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
+            conn:Disconnect()
+            return
+        end
+        local myPos = player.Character.HumanoidRootPart.Position
+        local targetPos = hrp.Position
+        local dist = (myPos - targetPos).Magnitude
+        distLabel.Text = math.floor(dist) .. "m"
+        
+        -- Đổi màu theo khoảng cách
+        local hue = math.clamp((150 - dist) / 150, 0, 1)
+        local color = Color3.fromHSV(hue * 0.33, 1, 1)  -- đỏ → xanh
+        beam.Color = ColorSequence.new(color)
+        nameLabel.TextColor3 = color
+    end)
+end
+
+-- ====================== Toggle ======================
+toggleBtn.MouseButton1Click:Connect(function()
+    ESP_ENABLED = not ESP_ENABLED
+    
+    if ESP_ENABLED then
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        toggleBtn.Text = "ESP: ON"
+        -- Tạo lại ESP cho tất cả người chơi
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and plr.Character then
+                spawn(function() createESP(plr) end)
+            end
+        end
+    else
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        toggleBtn.Text = "ESP: OFF"
+        clearAllESP()  -- Xóa sạch hoàn toàn
+    end
+end)
+
+-- Theo dõi người chơi mới vào + respawn
+Players.PlayerAdded:Connect(function(plr)
+    plr.CharacterAdded:Connect(function()
+        if ESP_ENABLED then
+            wait(0.5)
+            createESP(plr)
+        end
+    end)
+end)
+
+-- Khi bạn respawn
+player.CharacterAdded:Connect(function()
+    if ESP_ENABLED then
+        clearAllESP()
+        wait(1)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and plr.Character then
+                createESP(plr)
+            end
+        end
+    end
+end)
+
+print("share mod ioss ESP đã load xong – Nhấn nút để bật/tắt!")
