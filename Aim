@@ -1,0 +1,176 @@
+-- share mod ioss – Aim Lock 1 người (ĐÃ BỎ VÒNG TRÒN ĐỎ)
+-- Đặt vào StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local AIM_ENABLED = false
+local LOCKED_TARGET = nil
+local highlight = nil
+local connection = nil
+
+-- ==================== GUI ====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ShareModIoss_AimLock_Clean"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 280, 0, 160)
+mainFrame.Position = UDim2.new(0, 15, 0.5, -80)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 16)
+corner.Parent = mainFrame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 0, 100)
+stroke.Thickness = 3
+stroke.Parent = mainFrame
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0.3,0)
+title.BackgroundTransparency = 1
+title.Text = "share mod ioss"
+title.TextColor3 = Color3.fromRGB(255, 50, 100)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 26
+title.Parent = mainFrame
+
+-- Nút Toggle
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.9,0,0.28,0)
+toggleBtn.Position = UDim2.new(0.05,0,0.32,0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(220,0,0)
+toggleBtn.Text = "AIM LOCK: OFF"
+toggleBtn.TextColor3 = Color3.new(1,1,1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 20
+toggleBtn.Parent = mainFrame
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0,10)
+
+-- Nút Reset
+local resetBtn = Instance.new("TextButton")
+resetBtn.Size = UDim2.new(0.9,0,0.25,0)
+resetBtn.Position = UDim2.new(0.05,0,0.68,0)
+resetBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
+resetBtn.Text = "RESET TARGET"
+resetBtn.TextColor3 = Color3.new(1,1,1)
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.TextSize = 18
+resetBtn.Parent = mainFrame
+Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0,10)
+
+-- Label target
+local targetLabel = Instance.new("TextLabel")
+targetLabel.Size = UDim2.new(0.9,0,0.2,0)
+targetLabel.Position = UDim2.new(0.05,0,0.88,0)
+targetLabel.BackgroundTransparency = 1
+targetLabel.Text = "Target: None"
+targetLabel.TextColor3 = Color3.fromRGB(255,100,100)
+targetLabel.Font = Enum.Font.Gotham
+targetLabel.TextSize = 16
+targetLabel.Parent = mainFrame
+
+-- ==================== Highlight ====================
+local function applyHighlight(plr)
+    if highlight then highlight:Destroy() end
+    if not plr or not plr.Character then return end
+    highlight = Instance.new("Highlight")
+    highlight.Parent = plr.Character
+    highlight.FillColor = Color3.fromRGB(255,0,0)
+    highlight.OutlineColor = Color3.fromRGB(255,80,80)
+    highlight.FillTransparency = 0.25
+    highlight.OutlineTransparency = 0
+end
+
+local function removeHighlight()
+    if highlight then highlight:Destroy() highlight = nil end
+end
+
+-- ==================== Tìm người mới ====================
+local function findNewTarget()
+    local closest = nil
+    local shortest = math.huge
+    local mousePos = Vector2.new(player:GetMouse().X, player:GetMouse().Y)
+
+    for _, plr in Players:GetPlayers() do
+        if plr ~= player and plr.Character and plr.Character:FindFirstChild("Humanoid") 
+        and plr.Character.Humanoid.Health > 0 and plr.Character:FindFirstChild("Head") then
+            
+            local head = plr.Character.Head
+            local scr, onScreen = camera:WorldToViewportPoint(head.Position)
+            if onScreen then
+                local dist = (Vector2.new(scr.X, scr.Y) - mousePos).Magnitude
+                if dist < shortest then
+                    shortest = dist
+                    closest = plr
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- ==================== Main Loop ====================
+local function startAimLock()
+    if connection then connection:Disconnect() end
+    connection = RunService.RenderStepped:Connect(function()
+        if not AIM_ENABLED then return end
+
+        if not LOCKED_TARGET or not LOCKED_TARGET.Character or LOCKED_TARGET.Character.Humanoid.Health <= 0 then
+            LOCKED_TARGET = findNewTarget()
+        end
+
+        if LOCKED_TARGET and LOCKED_TARGET.Character then
+            applyHighlight(LOCKED_TARGET)
+            targetLabel.Text = "Target: " .. LOCKED_TARGET.DisplayName
+        else
+            LOCKED_TARGET = nil
+            removeHighlight()
+            targetLabel.Text = "Target: None"
+        end
+    end)
+end
+
+-- ==================== Toggle ====================
+toggleBtn.MouseButton1Click:Connect(function()
+    AIM_ENABLED = not AIM_ENABLED
+    if AIM_ENABLED then
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 230, 0)
+        toggleBtn.Text = "AIM LOCK: ON"
+        startAimLock()
+    else
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(220, 0, 0)
+        toggleBtn.Text = "AIM LOCK: OFF"
+        removeHighlight()
+        LOCKED_TARGET = nil
+        targetLabel.Text = "Target: None"
+        if connection then connection:Disconnect() end
+    end
+end)
+
+-- ==================== Reset ====================
+resetBtn.MouseButton1Click:Connect(function()
+    if AIM_ENABLED then
+        LOCKED_TARGET = nil
+        removeHighlight()
+        targetLabel.Text = "Target: Đang tìm..."
+    end
+end)
+
+-- Respawn fix
+player.CharacterAdded:Connect(function()
+    removeHighlight()
+    LOCKED_TARGET = nil
+    if AIM_ENABLED then task.wait(1) startAimLock() end
+end)
+
+print("share mod ioss Aim Lock (không vòng tròn) đã load xong!")
